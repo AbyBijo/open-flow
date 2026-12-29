@@ -50,9 +50,9 @@ import java.io.File
  *
  * The bubble is a classic View overlay, not Compose, so there is no
  * recomposition anywhere here: the waveform bars move by setting scaleY
- * (a draw-phase property) from a 55 ms poll, and dragging only updates
- * the window position. Nothing else runs on the main thread while
- * dragging or recording.
+ * (a draw-phase property), interpolated every frame toward their
+ * targets, and dragging only updates the window position. Nothing
+ * else runs on the main thread while dragging or recording.
  */
 class BubbleService : Service() {
 
@@ -120,7 +120,13 @@ class BubbleService : Service() {
     private var bubbleBaseAlpha: Int = 255
     /** Scrolling history of smoothed mic levels, newest on the right. */
     private var waveLevels = FloatArray(WAVE_BAR_COUNT) { 0.2f }
+    /** Bar scaleY actually on screen — eased toward its target every
+     * frame, which is what makes the trace glide instead of step. */
+    private var waveScales = FloatArray(WAVE_BAR_COUNT) { 0.95f }
     private var smoothLevel = 0.2f
+    /** True while the bubble is shrunk to sit inside the dismiss ring. */
+    private var pillShrunk = false
+    private var pillScaleAnimator: ValueAnimator? = null
     private var bubbleBg: GradientDrawable? = null
     private var lastX: Int? = null
     private var lastY: Int? = null
@@ -189,6 +195,8 @@ class BubbleService : Service() {
         scope.cancel()
         releaseLocalEngine()
         stopWaveAnimation()
+        pillScaleAnimator?.cancel()
+        pillScaleAnimator = null
         snapAnimator?.cancel()
         snapAnimator = null
         widthAnimator?.cancel()
@@ -363,16 +371,21 @@ class BubbleService : Service() {
             visibility = View.GONE
         }
         val dots = mutableListOf<View>()
-        repeat(3) {
+        // Bright from the first frame, staggered — never all dim at
+        // once. The old dots started at alpha 0.3 with a start delay
+        // of up to 320 ms, so on a fast transcription they never got
+        // bright enough to be seen and the pill looked empty.
+        val dotStartAlphas = floatArrayOf(1f, 0.65f, 0.45f)
+        repeat(3) { i ->
             val dot = View(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.WHITE)
                 }
-                alpha = 0.3f
+                alpha = dotStartAlphas[i]
             }
-            val dotLayout = LinearLayout.LayoutParams(dp(8), dp(8))
-            dotLayout.setMargins(dp(3), 0, dp(3), 0)
+            val dotLayout = LinearLayout.LayoutParams(dp(10), dp(10))
+            dotLayout.setMargins(dp(4), 0, dp(4), 0)
             dotsRow?.addView(dot, dotLayout)
             dots.add(dot)
         }
@@ -577,6 +590,40 @@ class BubbleService : Service() {
             bg?.setStroke(0, Color.TRANSPARENT)
             bg?.alpha = 200
         }
+        setPillShrunk(over)
+    }
+
+    /**
+     * Centralise the bubble inside the deletion round. The magnetise
+     * already aligns the bubble's centre with the circle's centre —
+     * but while recording the bubble is the wide 2.0x speaking pill,
+     * wider than the 96 dp round, so centre-aligned still spilled
+     * out of it on both sides. While over the target the pill eases
+     * down to fit inside the ring (88 dp across at most, centred, so
+     * it reads as sitting in the round); leaving the target eases it
+     * back to full size. The window itself never resizes and the
+     * centre never moves — only the view's scale changes, around its
+     * own centre. This is the bubble animating, never the X sign.
+     */
+    private fun setPillShrunk(shrunk: Boolean) {
+        if (pillShrunk == shrunk) return
+        pillShrunk = shrunk
+        val view = bubbleView ?: return
+        val w = (params?.width ?: view.width).toFloat()
+        val h = (params?.height ?: view.height).toFloat()
+        val fit = if (w > 0f && h > 0f) minOf(1f, dp(88) / w, dp(88) / h) else 1f
+        val target = if (shrunk) fit else 1f
+        pillScaleAnimator?.cancel()
+        pillScaleAnimator = ValueAnimator.ofFloat(view.scaleX, target).apply {
+            duration = 180
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val scale = anim.animatedValue as Float
+                bubbleView?.scaleX = scale
+                bubbleView?.scaleY = scale
+            }
+            start()
+        }
     }
 
     /**
@@ -587,6 +634,7 @@ class BubbleService : Service() {
      * and there is nothing left to animate for.
      */
     private fun hideDismiss(animate: Boolean = true) {
+        setPillShrunk(false)
         val layout = dismissLayout ?: return
         if (layout.visibility != View.VISIBLE && !animate) {
             layout.translationY = dp(200).toFloat()
@@ -796,6 +844,9 @@ class BubbleService : Service() {
         snapAnimator = null
         widthAnimator?.cancel()
         widthAnimator = null
+        pillScaleAnimator?.cancel()
+        pillScaleAnimator = null
+        pillShrunk = false
         hideDismiss(animate = false)
         try {
             bubbleView?.let { windowManager?.removeView(it) }
@@ -1016,23 +1067,38 @@ class BubbleService : Service() {
      */
     private fun startDotsAnimation() {
         stopWaveAnimation()
+        // Visible immediately, staggered bright — the fix for the
+        // "pill with no dots" report. The old dots all started at
+        // alpha 0.3 and each animator waited out a start delay of up
+        // to 320 ms before brightening, so on a fast transcription
+        // the loading state came and went before a single dot was
+        // clearly visible, and the unchanged pill shape read as
+        // "nothing is loading". Now the dots are set bright in a
+        // stagger before the animators start, and the animators are
+        // phased with setCurrentPlayTime instead of a start delay,
+        // so every dot is already mid-cycle on the first frame.
+        val startAlphas = floatArrayOf(1f, 0.65f, 0.45f)
+        dotViews.forEachIndexed { i, dot -> dot.alpha = startAlphas[i % startAlphas.size] }
+        dotsRow?.bringToFront()
         val bg = bubbleBg ?: return
         val dots = dotViews
         if (dots.isEmpty()) return
         val animators = mutableListOf<Animator>()
         dots.forEachIndexed { i, dot ->
-            val dotAlpha = ObjectAnimator.ofFloat(dot, "alpha", 0.3f, 1f).apply {
-                duration = 500L
-                startDelay = (i * 160).toLong()
+            val dotAlpha = ObjectAnimator.ofFloat(dot, "alpha", 0.45f, 1f).apply {
+                duration = 460L
                 repeatCount = ValueAnimator.INFINITE
                 repeatMode = ValueAnimator.REVERSE
                 interpolator = AccelerateDecelerateInterpolator()
                 start()
+                // Phase the cycle without a start delay: the dot is
+                // already at its staggered brightness this frame.
+                setCurrentPlayTime((i * 150).toLong())
             }
             animators.add(dotAlpha)
         }
         val glowAnimator = ObjectAnimator.ofInt(
-            bg, "alpha", (bubbleBaseAlpha * 0.8f).toInt(), bubbleBaseAlpha
+            bg, "alpha", (bubbleBaseAlpha * 0.85f).toInt(), bubbleBaseAlpha
         ).apply {
             duration = 1200L
             repeatCount = ValueAnimator.INFINITE
@@ -1044,44 +1110,54 @@ class BubbleService : Service() {
     }
 
     /**
-     * Mic-driven waveform: every 55 ms the live level is read and the
-     * bars shift left, newest on the right — a scrolling voice trace,
-     * not a static row. The level is eased, never stepped: it rises
-     * toward a louder sound fast (65% per poll) and falls back
-     * slower, so the bars jump with the voice instead of lagging it.
-     * The height mapping is a square root, not linear: quiet speech
-     * lifts the bars visibly while loud speech still stops at the
-     * same peak — the cap never moves, only the sensitivity does.
-     * All bars share one alpha: no left-to-right fade, the row reads
-     * as one voice trace. Bar heights are set directly on the Views
-     * — draw-phase properties, no layout, no recomposition. The level
-     * array is a primitive FloatArray: nothing is allocated here.
+     * Mic-driven waveform: a scrolling voice trace, newest on the
+     * right, interpolated every frame (~16 ms) so the bars glide
+     * instead of stepping. The level history shifts every third
+     * frame (~48 ms, the old trace speed); between shifts each bar's
+     * on-screen scale eases toward its target, which removes the
+     * 55 ms stepping the old poll had. Sensitivity is unchanged from
+     * v2.4.3: the level easing keeps the same time constants (rates
+     * rescaled for the frame interval), the height mapping is the
+     * same square root — quiet speech lifts the bars visibly — and
+     * loud speech still stops at the same 1.70 peak. All bars share
+     * one alpha: no left-to-right fade. Bar heights are set directly
+     * on the Views — draw-phase properties, no layout, no
+     * recomposition. Both arrays are preallocated primitives:
+     * nothing is allocated in this loop.
      */
     private fun startMicWavePoll() {
         stopWaveAnimation()
         waveLevels = FloatArray(WAVE_BAR_COUNT) { 0.2f }
+        waveScales = FloatArray(WAVE_BAR_COUNT) { 0.35f + 0.45f * 1.35f }
         smoothLevel = 0.2f
         wavePollJob = scope.launch {
+            var frame = 0
             while (state == BubbleState.RECORDING) {
                 val raw = recorder?.amplitude() ?: 0.2f
-                // Eased, not stepped: a loud sound swells the bars up
-                // over a couple of polls, silence lets them settle.
-                // Attack is fast on purpose — the bars must react to
-                // the voice the moment it starts, not a beat later.
-                val rate = if (raw >= smoothLevel) 0.65f else 0.25f
+                // Same easing time constants as the old 55 ms poll
+                // (attack 0.65, release 0.25 per poll), rescaled to a
+                // 16 ms frame: 1-(1-rate)^(16/55).
+                val rate = if (raw >= smoothLevel) 0.26f else 0.08f
                 smoothLevel += (raw - smoothLevel) * rate
-                for (i in 0 until WAVE_BAR_COUNT - 1) waveLevels[i] = waveLevels[i + 1]
-                waveLevels[WAVE_BAR_COUNT - 1] = smoothLevel
+                if (frame % 3 == 0) {
+                    for (i in 0 until WAVE_BAR_COUNT - 1) waveLevels[i] = waveLevels[i + 1]
+                    waveLevels[WAVE_BAR_COUNT - 1] = smoothLevel
+                }
                 for (i in waveBars.indices) {
                     // Square root: level 0.2 reads 0.45, level 0.5 reads
                     // 0.71, level 1.0 still reads 1.0 — quiet speech
                     // moves the bars, loud speech hits the same peak.
                     val shaped = kotlin.math.sqrt(waveLevels[i].coerceIn(0f, 1f))
-                    waveBars[i].scaleY = 0.35f + shaped * 1.35f
+                    val target = 0.35f + shaped * 1.35f
+                    // Glide toward the target — this per-frame easing
+                    // is what makes the trace smooth.
+                    waveScales[i] += (target - waveScales[i]) * 0.45f
+                    waveBars[i].scaleY = waveScales[i]
                     waveBars[i].alpha = 0.9f
                 }
                 liveDot?.alpha = 0.3f + smoothLevel * 0.7f
-                delay(55)
+                frame++
+                delay(16)
             }
         }
     }
@@ -1118,7 +1194,7 @@ class BubbleService : Service() {
         autoStopJob = null
         thinkingAnimators.forEach { try { it.cancel() } catch (_: Exception) { } }
         thinkingAnimators = emptyList()
-        dotViews.forEach { it.alpha = 0.3f }
+        dotViews.forEach { it.alpha = 0.45f }
         bubbleBg?.alpha = bubbleBaseAlpha
     }
 
@@ -1167,9 +1243,10 @@ class BubbleService : Service() {
         recorder = rec
         recordingFile = file
         recordingHostPackage = OpenFlowAccessibilityService.currentHostPackage()
-        // Two-tone "du du" on the music stream, like Wispr Flow —
-        // the tap is answered before the waveform even appears.
-        DictationChime.play(this)
+        // Rising two-tone "du du", like Wispr Flow — the tap is
+        // answered before the waveform even appears. Settings can
+        // turn dictation sounds off; silent mode always mutes them.
+        if (prefs.dictationSounds) DictationChime.playStart(this)
         setState(BubbleState.RECORDING)
     }
 
@@ -1179,6 +1256,10 @@ class BubbleService : Service() {
         recorder = null
         recordingFile = null
         recordingByHold = false
+        // Falling two-tone: tap-off is answered by ear, distinct
+        // from the rising start sound. Covers tap-stop, hold
+        // release and the long-pause auto-stop alike.
+        if (prefs.dictationSounds) DictationChime.playStop(this)
         setState(BubbleState.TRANSCRIBING)
         scope.launch(Dispatchers.IO) {
             // WAV finalisation (thread join + header write) happens off

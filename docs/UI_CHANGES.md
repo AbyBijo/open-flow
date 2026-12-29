@@ -1,5 +1,13 @@
 # UI / UX changes (on top of v2.3.0)
 
+## v2.4.4
+
+- Dictation sounds you can actually hear, on tap and on tap-off: a rising two-tone when dictation starts and a falling two-tone when it stops, in the bubble and in the demo. The old chime used quiet in-call tones on the media stream and was not heard on the phone; the new sounds are synthesised tones on the notification volume, independent of media volume. Silent and vibrate mode still mute them. Settings has a "Dictation sounds" toggle (on by default).
+- Smoother waveform: the bars now glide, interpolated every frame toward their targets, instead of stepping on the old 55 ms poll. Sensitivity and peak height are unchanged, and there is still no left-to-right fade. The Settings preview trace animates in the draw phase instead of re-laying-out every frame.
+- The deletion round centralises the speaking pill: dragging the wide recording pill over the drag-to-dismiss circle now eases it down to fit inside the ring, centred exactly in the round, instead of spilling out on both sides. Leaving the target eases it back to full size. The bar still slides in and out, the X sign itself still never animates, and dropping inside still turns the bubble off.
+- Faster insert into the typing space: an empty (or placeholder-only) field now receives the text by direct splice — no clipboard round-trip at all. Fields with content keep paste-first, so undo history and formatting are preserved, with the splice as fallback and the cursor left right after the inserted words. Wave 1 retries tightened to 60 ms and the field search is capped so a huge view tree cannot stall an attempt. Paste safety is unchanged: password/banking guard, hint handling, post-write verification, clipboard restore.
+- The 3-dots loading actually shows: the dots used to start dim with a start delay, so on a fast transcription they never brightened and the pill looked empty. They are now bigger and bright in a stagger from the first frame, in the bubble and in the preview/demo.
+
 ## v2.4.3
 
 - Cancel X on the recording waveform: a small X sits at the right end of the bubble's bars (and next to the demo bubble) — one tap cancels the dictation, discards the audio, and transcribes nothing. It never counts as a tap-to-stop or a drag start.

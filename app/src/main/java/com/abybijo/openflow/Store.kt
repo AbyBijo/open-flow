@@ -42,6 +42,7 @@ data class Prefs(
     /** Onboarding engine choice ("groq" | "local", "" = not chosen yet). */
     val onboardingEngine: String = "",
     val haptic: Boolean = true,
+    val dictationSounds: Boolean = true,
     val usageDate: String = "",
     val usageSeconds: Int = 0,
     val recent: List<RecentEntry> = emptyList()
@@ -66,6 +67,7 @@ object Store {
     private val LOCAL_MODEL_ID = stringPreferencesKey("local_model_id")
     private val ONBOARDING_ENGINE = stringPreferencesKey("onboarding_engine")
     private val HAPTIC = booleanPreferencesKey("haptic")
+    private val DICTATION_SOUNDS = booleanPreferencesKey("dictation_sounds")
     private val USAGE_DATE = stringPreferencesKey("usage_date")
     private val USAGE_SECONDS = intPreferencesKey("usage_seconds")
     private val RECENT_JSON = stringPreferencesKey("recent_json")
@@ -96,6 +98,7 @@ object Store {
             localModelId = p[LOCAL_MODEL_ID] ?: ModelCatalog.DEFAULT_MODEL_ID,
             onboardingEngine = (p[ONBOARDING_ENGINE] ?: "").takeIf { it == "local" || it == "groq" } ?: "",
             haptic = p[HAPTIC] ?: true,
+            dictationSounds = p[DICTATION_SOUNDS] ?: true,
             usageDate = storedDate,
             usageSeconds = usageSeconds,
             recent = parseRecent(p[RECENT_JSON] ?: "[]")
@@ -198,6 +201,10 @@ object Store {
 
     suspend fun setHaptic(context: Context, on: Boolean) {
         context.dataStore.edit { it[HAPTIC] = on }
+    }
+
+    suspend fun setDictationSounds(context: Context, on: Boolean) {
+        context.dataStore.edit { it[DICTATION_SOUNDS] = on }
     }
 
     /**

@@ -22,17 +22,23 @@ import kotlinx.coroutines.launch
 /**
  * Inserts dictated text into the focused text field of another app.
  *
- * Wave 1 is synchronous: up to 3 attempts, ~200 ms apart, because focus
+ * Wave 1 is synchronous: up to 3 attempts, 60 ms apart, because focus
  * can lag behind the overlay tap. Each attempt:
- *  1. Clipboard + ACTION_PASTE first — paste preserves the editor's undo
- *     history, which a full-text splice destroys. The user's previous
- *     clipboard content is restored a second later.
- *  2. Splice at the cursor as a fallback — or append at the end when the
+ *  1. Empty (or placeholder-hint-only) field: direct splice —
+ *     ACTION_SET_TEXT with just the dictated text. No clipboard
+ *     round-trip at all, and no undo history worth preserving in an
+ *     empty field. This is the common dictation case and the fastest
+ *     path into the typing space.
+ *  2. Field with real content: clipboard + ACTION_PASTE first — paste
+ *     preserves the editor's undo history and any formatting, which a
+ *     full-text splice destroys. The user's previous clipboard content
+ *     is restored a second later.
+ *  3. Splice at the cursor as a fallback — or append at the end when the
  *     field reports no selection (common in WebView fields). The clipboard
  *     is never touched here. A field whose whole content is just its
  *     placeholder hint (e.g. WhatsApp's "Message") is treated as empty,
  *     so the hint is never pasted in front of a dictation.
- *  3. Caller falls back to clipboard-only.
+ *  4. Caller falls back to clipboard-only.
  *
  * Wave 2 is event-driven: if wave 1 fails, the text is staged as pending
  * and retried when the host app regains focus (focus / window-state /
@@ -155,7 +161,11 @@ class OpenFlowAccessibilityService : AccessibilityService() {
     private fun findEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-        while (queue.isNotEmpty()) {
+        // Cap the walk: a huge view tree (a long feed behind the
+        // field) must not turn one insert attempt into a long scan.
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 400) {
+            visited++
             val node = queue.removeFirst()
             if (node.isEditable && !node.isPassword && node.isVisibleToUser) {
                 return node
@@ -206,7 +216,7 @@ class OpenFlowAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 // Content changes fire constantly; throttle attempts.
                 val now = SystemClock.uptimeMillis()
-                if (now - lastAttemptTime >= 300) tryPendingInsert()
+                if (now - lastAttemptTime >= 150) tryPendingInsert()
             }
         }
     }
@@ -221,7 +231,7 @@ class OpenFlowAccessibilityService : AccessibilityService() {
                 InsertOutcome.WRONG_APP -> return false
                 InsertOutcome.RETRY -> { /* keep trying */ }
             }
-            if (attempt < 2) delay(100)
+            if (attempt < 2) delay(60)
         }
         return false
     }
@@ -296,32 +306,48 @@ class OpenFlowAccessibilityService : AccessibilityService() {
                 node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             }
 
-            // 1. Clipboard + paste. Paste preserves the editor's undo
-            // history; a full-text splice destroys it.
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val previousClip = try { clipboard?.primaryClip } catch (_: Exception) { null }
-            copyToClipboard(this, text)
-            if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
-                // Verify the text actually landed before reporting success:
-                // some fields accept the action and silently drop it.
-                try { node.refresh() } catch (_: Exception) { }
-                val after = try { node.text?.toString().orEmpty() } catch (_: Exception) { "" }
-                if (after.contains(text)) {
-                    restoreClipboardAfterPaste(clipboard, previousClip, text)
-                    return InsertOutcome.INSERTED
-                }
-                // Not there — fall through to the splice.
-            }
-
-            // 2. Splice at the cursor. When the field reports no selection
-            // (selection -1), append at the end instead of giving up.
-            // Some fields (WhatsApp's "Message", Chrome's address bar) report
-            // their placeholder hint as the field text when empty. If the
-            // whole content is just the hint, the field is really empty —
-            // otherwise the hint gets pasted in front of every dictation.
+            // What is really in the field? Some fields (WhatsApp's
+            // "Message", Chrome's address bar) report their placeholder
+            // hint as the field text when empty. If the whole content
+            // is just the hint, the field is really empty — otherwise
+            // the hint gets pasted in front of every dictation.
             val rawExisting = node.text?.toString().orEmpty()
             val hint = try { node.hintText?.toString().orEmpty() } catch (_: Exception) { "" }
             val existing = if (rawExisting.isNotEmpty() && rawExisting == hint) "" else rawExisting
+
+            // 1. Empty field: splice directly. No clipboard write, no
+            // clipboard read, no restore to schedule — the text goes
+            // straight into the typing space in one action. An empty
+            // field has no undo history or formatting to lose, so the
+            // paste-first rule below does not apply here.
+            if (existing.isEmpty()) {
+                if (setFieldText(node, text) && verifyLanded(node, text)) {
+                    setCursor(node, text.length)
+                    return InsertOutcome.INSERTED
+                }
+                // Direct write refused — fall through to paste.
+            } else {
+                // 2. Field with content: clipboard + paste. Paste
+                // preserves the editor's undo history; a full-text
+                // splice destroys it.
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val previousClip = try { clipboard?.primaryClip } catch (_: Exception) { null }
+                copyToClipboard(this, text)
+                if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                    // Verify the text actually landed before reporting
+                    // success: some fields accept the action and
+                    // silently drop it.
+                    if (verifyLanded(node, text)) {
+                        restoreClipboardAfterPaste(clipboard, previousClip, text)
+                        return InsertOutcome.INSERTED
+                    }
+                    // Not there — fall through to the splice.
+                }
+            }
+
+            // 3. Splice at the cursor. When the field reports no
+            // selection (selection -1), append at the end instead of
+            // giving up.
             val start: Int
             val end: Int
             if (node.textSelectionStart >= 0) {
@@ -332,15 +358,11 @@ class OpenFlowAccessibilityService : AccessibilityService() {
                 end = existing.length
             }
             val merged = existing.substring(0, start) + text + existing.substring(end)
-            val args = Bundle()
-            args.putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                merged
-            )
-            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                try { node.refresh() } catch (_: Exception) { }
-                val after = try { node.text?.toString().orEmpty() } catch (_: Exception) { "" }
-                if (after.contains(text)) return InsertOutcome.INSERTED
+            if (setFieldText(node, merged) && verifyLanded(node, text)) {
+                // Leave the cursor right after the inserted words, so
+                // the user can keep typing where the dictation ended.
+                setCursor(node, start + text.length)
+                return InsertOutcome.INSERTED
             }
             return InsertOutcome.RETRY
         } catch (_: Exception) {
@@ -349,6 +371,42 @@ class OpenFlowAccessibilityService : AccessibilityService() {
             try { node.recycle() } catch (_: Exception) { }
             try { root.recycle() } catch (_: Exception) { }
         }
+    }
+
+    /** ACTION_SET_TEXT with [value]; true when the field accepted the action. */
+    private fun setFieldText(node: AccessibilityNodeInfo, value: String): Boolean {
+        val args = Bundle()
+        args.putCharSequence(
+            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+            value
+        )
+        return try {
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Post-write verification: refresh the node and confirm the text
+     * is really in the field. Some fields accept paste / set-text and
+     * silently drop it — reporting success without this check is how
+     * dictations used to vanish.
+     */
+    private fun verifyLanded(node: AccessibilityNodeInfo, text: String): Boolean {
+        try { node.refresh() } catch (_: Exception) { }
+        val after = try { node.text?.toString().orEmpty() } catch (_: Exception) { "" }
+        return after.contains(text)
+    }
+
+    /** Put the cursor at [position] after a splice (best effort). */
+    private fun setCursor(node: AccessibilityNodeInfo, position: Int) {
+        try {
+            val args = Bundle()
+            args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, position)
+            args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, position)
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)
+        } catch (_: Exception) { }
     }
 
     /**

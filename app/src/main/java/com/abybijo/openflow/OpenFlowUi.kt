@@ -1975,6 +1975,17 @@ fun SettingsContent(
                         )
                     }
                 )
+                Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
+                SettingRow(
+                    title = "Dictation sounds",
+                    subtitle = "Sound when dictation starts and stops",
+                    content = {
+                        Switch(
+                            checked = prefs.dictationSounds, onCheckedChange = { vm.setDictationSounds(it) },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
+                        )
+                    }
+                )
             }
         }
         AnimItem(6) {
@@ -2395,19 +2406,23 @@ fun BubblePreview(prefs: Prefs, recording: Boolean, result: BubblePreviewResult 
             // breathing round was. Deliberately not bars — the bars
             // mean "I can hear you", the dots mean "I'm thinking".
             val transition = rememberInfiniteTransition(label = "thinkingDots")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Staggered bright from the first frame, like the
+                // real bubble — never all dim at once, and no start
+                // delay during which the pill looks empty.
+                val dotStarts = listOf(1f, 0.65f, 0.45f)
                 repeat(3) { i ->
                     val dotAlpha by transition.animateFloat(
-                        initialValue = 0.3f, targetValue = 1f,
+                        initialValue = dotStarts[i], targetValue = if (i == 0) 0.45f else 1f,
                         animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 500, delayMillis = i * 160, easing = FastOutSlowInEasing),
+                            animation = tween(durationMillis = 460, easing = FastOutSlowInEasing),
                             repeatMode = RepeatMode.Reverse
                         ),
                         label = "dotAlpha$i"
                     )
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(9.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = dotAlpha))
                     )
@@ -2425,15 +2440,20 @@ fun BubblePreview(prefs: Prefs, recording: Boolean, result: BubblePreviewResult 
                         initialValue = 0.45f,
                         targetValue = 1.35f,
                         animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 550, delayMillis = i * 60, easing = FastOutSlowInEasing),
+                            animation = tween(durationMillis = 700, delayMillis = i * 70, easing = FastOutSlowInEasing),
                             repeatMode = RepeatMode.Reverse
                         ),
                         label = "waveBar$i"
                     )
+                    // Fixed height, scaled in the draw phase: the old
+                    // animated .height() re-laid-out the row every
+                    // frame, which is what made the preview trace
+                    // step instead of glide. Peak height unchanged.
                     Box(
                         modifier = Modifier
                             .width(4.dp)
-                            .height((h * scale).dp)
+                            .height(h.dp)
+                            .graphicsLayer { scaleY = scale }
                             .clip(RoundedCornerShape(2.dp))
                             .background(Color.White.copy(alpha = 0.9f))
                     )
@@ -2555,7 +2575,7 @@ fun DemoScreen(vm: MainViewModel, onClose: () -> Unit, onRequestMic: () -> Unit,
                                         bubbleState = 1
                                         fieldHint = "Listening..."
                                         fieldText = ""
-                                        DictationChime.play(context)
+                                        if (prefs.dictationSounds) DictationChime.playStart(context)
                                     } else {
                                         onToast("Could not start the microphone.")
                                     }
@@ -2563,6 +2583,7 @@ fun DemoScreen(vm: MainViewModel, onClose: () -> Unit, onRequestMic: () -> Unit,
                                 1 -> {
                                     bubbleState = 2
                                     fieldHint = "Transcribing..."
+                                    if (prefs.dictationSounds) DictationChime.playStop(context)
                                     val file = recordingFile ?: return@clickable
                                     val seconds = recorder.stop(file)
                                     val samples = recorder.samples()
@@ -2666,7 +2687,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
                     contentScale = ContentScale.Crop
                 )
                 Text("About OpenFlow", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-                Text("Version 2.4.3", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                Text("Version 2.4.4", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
             }
         }
         AnimItem(2) {

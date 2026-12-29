@@ -171,6 +171,7 @@ class MainViewModel(private val context: Context) : ViewModel() {
     fun setReviewBeforeInsert(on: Boolean) = viewModelScope.launch { Store.setReviewBeforeInsert(context, on) }
     fun setStopOnLongPause(on: Boolean) = viewModelScope.launch { Store.setStopOnLongPause(context, on) }
     fun setHaptic(on: Boolean) = viewModelScope.launch { Store.setHaptic(context, on) }
+    fun setDictationSounds(on: Boolean) = viewModelScope.launch { Store.setDictationSounds(context, on) }
 
     fun completeOnboarding() = viewModelScope.launch { Store.setOnboardingDone(context) }
 
