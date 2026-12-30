@@ -1,6 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Settings gear, drawn for this app to sit beside the filled
+         home icon: eight teeth, round centre hole, reads clearly
+         at tab size where the old sliders glyph turned to mush. -->
     <path android:fillColor="#FF000000"
-        android:pathData="M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,7h8V5h-8V7zM21,13v-2H11v2h10zM3,15v-2h2v2H3zM11,15v-2h2v2h-2zM7,9v2H3V9h4zM7,9h2v2H7V9zM17,9v2h4V9h-4zM17,13v2h4v-2h-4z" />
+        android:fillType="evenOdd"
+        android:pathData="M10.27,4.50 L10.68,1.99 L13.32,1.99 L13.73,4.50 L16.08,5.47 L18.15,3.99 L20.01,5.85 L18.53,7.92 L19.50,10.27 L22.01,10.68 L22.01,13.32 L19.50,13.73 L18.53,16.08 L20.01,18.15 L18.15,20.01 L16.08,18.53 L13.73,19.50 L13.32,22.01 L10.68,22.01 L10.27,19.50 L7.92,18.53 L5.85,20.01 L3.99,18.15 L5.47,16.08 L4.50,13.73 L1.99,13.32 L1.99,10.68 L4.50,10.27 L5.47,7.92 L3.99,5.85 L5.85,3.99 L7.92,5.47 Z M8.50,12.00 a3.5,3.5 0 1,0 7.00,0 a3.5,3.5 0 1,0 -7.00,0 Z" />
 </vector>
