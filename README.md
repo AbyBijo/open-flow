@@ -23,17 +23,17 @@ running entirely on your phone. No account, no subscription, no server.
 
 ## Download
 
-Get the latest build from the [v2.4.4 release](https://github.com/AbyBijo/open-flow/releases/tag/v2.4.4).
+Get the latest build from the [v2.4.6 release](https://github.com/AbyBijo/open-flow/releases/tag/v2.4.6).
 Pick the APK for your device — when in doubt, take **arm64-v8a**, which
 covers almost every phone made since 2017.
 
 | APK | For | Notes |
 | --- | --- | --- |
-| [**OpenFlow-v2.4.4-arm64-v8a.apk**](https://github.com/AbyBijo/open-flow/releases/download/v2.4.4/OpenFlow-v2.4.4-arm64-v8a.apk) | Most phones (64-bit ARM) | **Recommended.** Smallest download, fastest on-device Whisper. |
-| [OpenFlow-v2.4.4-armeabi-v7a.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.4/OpenFlow-v2.4.4-armeabi-v7a.apk) | Older 32-bit phones | Cloud dictation is full speed; on-device Whisper works but is slow on 32-bit hardware. |
-| [OpenFlow-v2.4.4-x86_64.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.4/OpenFlow-v2.4.4-x86_64.apk) | Emulators and Chromebooks | For Android Studio emulators and x86_64 devices. |
-| [OpenFlow-v2.4.4-universal.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.4/OpenFlow-v2.4.4-universal.apk) | Any device | One APK with every architecture inside. Larger download, works everywhere. |
-| [OpenFlow-v2.4.4-debug.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.4/OpenFlow-v2.4.4-debug.apk) | Developers and testers | Debug build; installs side by side with the release app. |
+| [**OpenFlow-v2.4.6-arm64-v8a.apk**](https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-arm64-v8a.apk) | Most phones (64-bit ARM) | **Recommended.** Smallest download, fastest on-device Whisper. |
+| [OpenFlow-v2.4.6-armeabi-v7a.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-armeabi-v7a.apk) | Older 32-bit phones | Cloud dictation is full speed; on-device Whisper works but is slow on 32-bit hardware. |
+| [OpenFlow-v2.4.6-x86_64.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-x86_64.apk) | Emulators and Chromebooks | For Android Studio emulators and x86_64 devices. |
+| [OpenFlow-v2.4.6-universal.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-universal.apk) | Any device | One APK with every architecture inside. Larger download, works everywhere. |
+| [OpenFlow-v2.4.6-debug.apk](https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-debug.apk) | Developers and testers | Debug build; installs side by side with the release app. |
 
 Requires **Android 8.0 (API 26) or newer**. The release APKs are signed;
 if Android asks, allow installation from your browser or file manager.

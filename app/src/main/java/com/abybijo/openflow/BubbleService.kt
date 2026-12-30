@@ -114,6 +114,19 @@ class BubbleService : Service() {
     private var dismissSlideAnimator: ObjectAnimator? = null
     private var dismissParams: WindowManager.LayoutParams? = null
     private var overDismiss = false
+    /**
+     * Offset between the bubble window's LayoutParams space and
+     * absolute screen space. params.x/y are measured inside the
+     * content frame (below the status bar — the window has no
+     * FLAG_LAYOUT_IN_SCREEN), while getLocationOnScreen and the
+     * dismiss circle's centre are absolute, status bar included.
+     * Mixing the two spaces put the magnetised bubble one
+     * status-bar height below the circle's centre. Measured live
+     * at drag start (locationOnScreen minus params), so it is
+     * exact on every phone, cutout or not.
+     */
+    private var frameOffsetX = 0
+    private var frameOffsetY = 0
     /** Width morph between the compact bubble and the recording capsule. */
     private var widthAnimator: ValueAnimator? = null
     /** Drawable alpha from the user's opacity preset; the breathing glow animates around it. */
@@ -452,7 +465,7 @@ class BubbleService : Service() {
             setImageResource(R.drawable.ic_close)
             setColorFilter(Color.WHITE)
         }
-        val iconSize = dp(36)
+        val iconSize = dp(28)
         circle.addView(xIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         dismissCircle = circle
         val label = TextView(this).apply {
@@ -480,10 +493,11 @@ class BubbleService : Service() {
             visibility = View.INVISIBLE
             translationY = dp(200).toFloat()
         }
-        // 96 dp circle: the bubble (44–84 dp, user size) must fit
-        // inside it with room to spare at every size, so the drop
-        // target is the circle the user actually sees.
-        val circleSize = dp(96)
+        // 72 dp circle: compact, and the bubble eases down to fit
+        // inside it while over the target (see setPillShrunk), so
+        // the drop target is the circle the user actually sees at
+        // every bubble size.
+        val circleSize = dp(72)
         layout.addView(circle, LinearLayout.LayoutParams(circleSize, circleSize))
         val labelParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -536,19 +550,22 @@ class BubbleService : Service() {
 
     /**
      * True when the bubble's centre is over the dismiss circle. The
-     * hit-test matches the visual circle: its radius (48 dp) plus a
-     * small tolerance — not the old 70 dp, which fired while the
-     * bubble was still well outside the circle.
+     * hit-test matches the visual circle: its radius (36 dp) plus a
+     * small tolerance. The bubble centre is converted into absolute
+     * screen space with the measured frame offset first — params
+     * space and screen space differ by the status bar height, and
+     * comparing across them fired the target while the bubble was
+     * visibly above the circle.
      */
     private fun isOverDismiss(): Boolean {
         val p = params ?: return false
-        val bubbleCx = p.x + p.width / 2f
-        val bubbleCy = p.y + p.height / 2f
+        val bubbleCx = p.x + frameOffsetX + p.width / 2f
+        val bubbleCy = p.y + frameOffsetY + p.height / 2f
         val (cx, cy) = dismissCenter()
         if (cx == 0f && cy == 0f) return false
         val dx = bubbleCx - cx
         val dy = bubbleCy - cy
-        return kotlin.math.hypot(dx.toDouble(), dy.toDouble()) < dp(56)
+        return kotlin.math.hypot(dx.toDouble(), dy.toDouble()) < dp(44)
     }
 
     /**
@@ -596,14 +613,15 @@ class BubbleService : Service() {
     /**
      * Centralise the bubble inside the deletion round. The magnetise
      * already aligns the bubble's centre with the circle's centre —
-     * but while recording the bubble is the wide 2.0x speaking pill,
-     * wider than the 96 dp round, so centre-aligned still spilled
-     * out of it on both sides. While over the target the pill eases
-     * down to fit inside the ring (88 dp across at most, centred, so
-     * it reads as sitting in the round); leaving the target eases it
-     * back to full size. The window itself never resizes and the
-     * centre never moves — only the view's scale changes, around its
-     * own centre. This is the bubble animating, never the X sign.
+     * but the bubble can be wider than the 72 dp round (the 2.0x
+     * speaking pill, or an Extra Large idle bubble), so
+     * centre-aligned still spilled out of it on both sides. While
+     * over the target the bubble eases down to fit inside the ring
+     * (64 dp across at most, centred, so it reads as sitting in the
+     * round); leaving the target eases it back to full size. The
+     * window itself never resizes and the centre never moves — only
+     * the view's scale changes, around its own centre. This is the
+     * bubble animating, never the X sign.
      */
     private fun setPillShrunk(shrunk: Boolean) {
         if (pillShrunk == shrunk) return
@@ -611,7 +629,7 @@ class BubbleService : Service() {
         val view = bubbleView ?: return
         val w = (params?.width ?: view.width).toFloat()
         val h = (params?.height ?: view.height).toFloat()
-        val fit = if (w > 0f && h > 0f) minOf(1f, dp(88) / w, dp(88) / h) else 1f
+        val fit = if (w > 0f && h > 0f) minOf(1f, dp(64) / w, dp(64) / h) else 1f
         val target = if (shrunk) fit else 1f
         pillScaleAnimator?.cancel()
         pillScaleAnimator = ValueAnimator.ofFloat(view.scaleX, target).apply {
@@ -762,6 +780,20 @@ class BubbleService : Service() {
                         // Past the drag slop: this is a drag, not a hold.
                         v.removeCallbacks(holdRunnable)
                         dragged = true
+                        // Measure the frame offset while the bubble is
+                        // still exactly where params say it is: the
+                        // difference between its absolute screen
+                        // position and its LayoutParams position is
+                        // the status-bar (and any cutout) inset.
+                        // Every centre calculation this drag uses it,
+                        // so the bubble lands on the circle's true
+                        // centre instead of one status bar below it.
+                        val loc = IntArray(2)
+                        rootView.getLocationOnScreen(loc)
+                        if (rootView.width > 0) {
+                            frameOffsetX = loc[0] - startX
+                            frameOffsetY = loc[1] - startY
+                        }
                         // The dismiss target appears only for a drag from
                         // idle or from tap-initiated recording — never
                         // while transcribing, when the words are in flight.
@@ -781,12 +813,19 @@ class BubbleService : Service() {
                             showDismiss(overDismiss)
                             if (overDismiss) {
                                 // Magnetise into the target for a clear
-                                // "drop to remove" feel.
+                                // "drop to remove" feel: the bubble's
+                                // visual centre exactly on the circle's
+                                // centre. The circle centre is absolute
+                                // screen space, params are content-frame
+                                // space — the measured frame offset
+                                // converts between them, and rounding
+                                // (not truncation) keeps the centre
+                                // exact to the pixel.
                                 val (cx, cy) = dismissCenter()
                                 val w = params?.width ?: 0
                                 val h = params?.height ?: 0
-                                params?.x = (cx - w / 2f).toInt()
-                                params?.y = (cy - h / 2f).toInt()
+                                params?.x = kotlin.math.round(cx - frameOffsetX - w / 2f).toInt()
+                                params?.y = kotlin.math.round(cy - frameOffsetY - h / 2f).toInt()
                             }
                         }
                         try { windowManager?.updateViewLayout(bubbleView, params) } catch (_: Exception) { }

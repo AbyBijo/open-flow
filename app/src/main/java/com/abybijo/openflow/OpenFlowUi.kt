@@ -7,7 +7,6 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -20,6 +19,8 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -34,6 +35,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +104,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -115,6 +118,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -133,6 +140,14 @@ import kotlin.math.roundToInt
 private val Accent = Color(0xFF5B5BF0)
 private val Accent2 = Color(0xFF8B5CF6)
 private val Green = Color(0xFF16A34A)
+/** Accent as TEXT on dark surfaces: the brand accent is 3.5:1 on the
+ * dark card (fails 4.5:1 for text); this lighter step is 7.9:1.
+ * Fills, gradients and icons keep the brand accent itself. */
+private val AccentDarkText = Color(0xFFA5A5FF)
+
+@Composable
+private fun accentText(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) AccentDarkText else Accent
 private val Red = Color(0xFFEF4444)
 
 private val LightScheme = lightColorScheme(
@@ -298,22 +313,22 @@ fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conten
     val border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     if (onClick != null) {
         Surface(
-            modifier = modifier.padding(vertical = 6.dp).fillMaxWidth(),
+            modifier = modifier.padding(vertical = 5.dp).fillMaxWidth(),
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             border = border,
             onClick = onClick
         ) {
-            Column(modifier = Modifier.padding(18.dp), content = content)
+            Column(modifier = Modifier.padding(16.dp), content = content)
         }
     } else {
         Surface(
-            modifier = modifier.padding(vertical = 6.dp).fillMaxWidth(),
+            modifier = modifier.padding(vertical = 5.dp).fillMaxWidth(),
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             border = border
         ) {
-            Column(modifier = Modifier.padding(18.dp), content = content)
+            Column(modifier = Modifier.padding(16.dp), content = content)
         }
     }
 }
@@ -332,12 +347,12 @@ fun HistoryTile(entry: RecentEntry, onClick: () -> Unit) {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
         onClick = onClick
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Text(entry.text, fontSize = 16.sp)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(entry.text, fontSize = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
             Text(
                 formatEntryTime(entry.timestamp),
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -365,8 +380,8 @@ fun IconTile(iconRes: Int, size: Dp = 40.dp) {
 fun SectionLabel(text: String) {
     Text(
         text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), letterSpacing = 0.4.sp,
-        modifier = Modifier.padding(start = 6.dp, top = 16.dp, bottom = 4.dp)
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f), letterSpacing = 0.4.sp,
+        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp)
     )
 }
 
@@ -698,7 +713,7 @@ fun SplashScreen() {
         Text(
             "Speak freely.",
             fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
             modifier = Modifier.padding(top = 6.dp)
         )
     }
@@ -786,7 +801,7 @@ fun WelcomeStep(onStep: (Int) -> Unit) {
         AnimItem(2) {
             Text(
                 "Dictate in any app with a floating bubble — with your own free Groq key, or fully on-device with no key at all.",
-                fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                 textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 14.dp)
             )
         }
@@ -819,7 +834,7 @@ fun EngineChoiceStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                 Text("How should OpenFlow listen?", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp))
             }
             AnimItem(2) {
-                Text("Pick one. The other path is never forced on you — you can switch in Settings later.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Text("Pick one. The other path is never forced on you — you can switch in Settings later.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             }
             AnimItem(3) {
                 AppCard(onClick = {
@@ -834,7 +849,7 @@ fun EngineChoiceStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                             Text("Groq API key", fontWeight = FontWeight.Bold)
                             Text(
                                 "Fast and accurate. Your audio is sent to Groq with your own free key — up to 8 hours a day, free. Needs internet.",
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                             )
                         }
                     }
@@ -853,7 +868,7 @@ fun EngineChoiceStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                             Text("On-device model", fontWeight = FontWeight.Bold)
                             Text(
                                 "Fully private and offline. A Whisper model runs on your phone — no key, no account, no internet needed after the download.",
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                             )
                         }
                     }
@@ -893,7 +908,7 @@ fun ModelDownloadStep(vm: MainViewModel, onStep: (Int) -> Unit) {
             AnimItem(2) {
                 Text(
                     if (recommended != null) "Best for your phone: ${recommended.name} — your phone has ${formatRamGb(totalRam)} RAM." else "Your phone has ${formatRamGb(totalRam)} RAM.",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
                 )
             }
@@ -904,7 +919,7 @@ fun ModelDownloadStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text("Nothing leaves your phone", fontWeight = FontWeight.Bold)
-                            Text("No key, no account, no internet needed after the download. The model lives on this phone only.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            Text("No key, no account, no internet needed after the download. The model lives on this phone only.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
                         }
                     }
                 }
@@ -940,7 +955,7 @@ fun ModelDownloadStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                 if (hiddenModels.isNotEmpty()) {
                     Text(
                         if (showAllModels) "See less" else "See more (${hiddenModels.size} hidden)",
-                        color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                        color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -950,7 +965,7 @@ fun ModelDownloadStep(vm: MainViewModel, onStep: (Int) -> Unit) {
                 }
                 Text(
                     "Models that do not fit your phone's memory are hidden — tap See more to view them. Downloading one would finish and then fail the first time you dictate.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -975,7 +990,7 @@ fun ModelDownloadStep(vm: MainViewModel, onStep: (Int) -> Unit) {
             if (!ready && chosenFits) {
                 Text(
                     "Tap Continue once the download lands.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 )
             }
@@ -993,7 +1008,7 @@ fun GetKeyStep(onStep: (Int) -> Unit, onOpenUrl: (String) -> Unit) {
                 Text("Get your free Groq key", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp))
             }
             AnimItem(2) {
-                Text("It takes about a minute.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Text("It takes about a minute.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             }
             AnimItem(3) {
                 AppCard {
@@ -1038,7 +1053,7 @@ fun ConsentStep(onStep: (Int) -> Unit) {
                 Text("Your audio and Groq", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp))
             }
             AnimItem(2) {
-                Text("Please read this before continuing.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Text("Please read this before continuing.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             }
             AnimItem(3) {
                 AppCard {
@@ -1047,7 +1062,7 @@ fun ConsentStep(onStep: (Int) -> Unit) {
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text("Audio is sent to Groq", fontWeight = FontWeight.Bold)
-                            Text("Your recording is sent to Groq to be turned into text. OpenFlow has no servers and never stores your audio.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            Text("Your recording is sent to Groq to be turned into text. OpenFlow has no servers and never stores your audio.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
                         }
                     }
                 }
@@ -1059,7 +1074,7 @@ fun ConsentStep(onStep: (Int) -> Unit) {
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text("Up to 8 hours a day, free", fontWeight = FontWeight.Bold)
-                            Text("Groq’s free tier covers about 8 hours of dictation daily. Far more than most people need.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            Text("Groq’s free tier covers about 8 hours of dictation daily. Far more than most people need.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
                         }
                     }
                 }
@@ -1071,7 +1086,7 @@ fun ConsentStep(onStep: (Int) -> Unit) {
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text("Your key stays on your phone", fontWeight = FontWeight.Bold)
-                            Text("It’s stored securely on this device and only used to talk to Groq.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            Text("It’s stored securely on this device and only used to talk to Groq.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
                         }
                     }
                 }
@@ -1135,7 +1150,7 @@ fun KeyScreen(vm: MainViewModel, isChange: Boolean, onDone: () -> Unit, onBack: 
             AnimItem(2) {
                 Text(
                     "Paste the key you copied from the Groq Console.",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
                 )
             }
@@ -1163,7 +1178,7 @@ fun KeyScreen(vm: MainViewModel, isChange: Boolean, onDone: () -> Unit, onBack: 
                         trailingIcon = {
                             Text(
                                 if (showKey) "Hide" else "Show",
-                                color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                                color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                                 modifier = Modifier.clickable { showKey = !showKey }.padding(8.dp)
                             )
                         },
@@ -1257,7 +1272,7 @@ fun PermissionsStep(
                 Text("Two quick permissions", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp))
             }
             AnimItem(2) {
-                Text("These let the bubble work over your other apps.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Text("These let the bubble work over your other apps.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             }
             AnimItem(3) {
                 AppCard {
@@ -1281,12 +1296,12 @@ fun PermissionsStep(
                             Text("Accessibility (optional)", fontWeight = FontWeight.Bold)
                             Text(
                                 "This is what lets dictated text land at the cursor in other apps. It only reads the field that has focus when a dictation is ready. It never reads passwords or banking apps. Without it, dictation falls back to the clipboard.",
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (a11yGranted) "Accessibility is on" else "Open Accessibility Settings",
-                                color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                                color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .clickable(role = Role.Button) { onOpenA11ySettings() }
@@ -1309,7 +1324,7 @@ fun PermissionsStep(
             if (!micGranted || !overlayGranted) {
                 Text(
                     "Microphone and “Display over other apps” are needed to finish setup.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 )
             }
@@ -1322,13 +1337,13 @@ fun PermissionsStep(
 fun PermissionRow(iconRes: Int, title: String, subtitle: String, granted: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 13.dp)
+        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp)
     ) {
         IconTile(iconRes)
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.Bold)
-            Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
         }
         Switch(
             checked = granted, onCheckedChange = { onClick() },
@@ -1413,11 +1428,11 @@ fun BottomTab(label: String, iconRes: Int, selected: Boolean, onClick: () -> Uni
         animationSpec = tween(240), label = "tabPill"
     )
     val tint by animateColorAsState(
-        targetValue = if (isSelected) Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        targetValue = if (isSelected) Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
         animationSpec = tween(240), label = "tabTint"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
         animationSpec = tween(240), label = "tabLabel"
     )
     Column(
@@ -1457,11 +1472,11 @@ fun BottomTab(label: String, iconRes: Int, selected: Boolean, onClick: () -> Uni
 fun RestrictedSettingsHelp(onOpenAppInfo: () -> Unit) {
     val packageName = LocalContext.current.packageName
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             if (expanded) "Hide help" else "Can’t switch it on?",
-            color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button) { expanded = !expanded }
@@ -1552,7 +1567,7 @@ fun HomeContent(
                             Text("Paste at cursor is off", fontWeight = FontWeight.Bold)
                             Text(
                                 "Dictation is copied to the clipboard until OpenFlow is switched on in Accessibility. That switch is what lets text land directly in any app’s text field.",
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                             )
                             GradientButton(text = "Open Accessibility Settings", onClick = onOpenA11ySettings)
@@ -1572,10 +1587,11 @@ fun HomeContent(
                         Text("Flow bubble", fontWeight = FontWeight.Bold)
                         Text(
                             if (prefs.bubbleEnabled) "On. Floats over every app" else "Off",
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                         )
                     }
                     Switch(
+                        modifier = Modifier.semantics { contentDescription = "Flow bubble" },
                         checked = prefs.bubbleEnabled,
                         onCheckedChange = { on ->
                             vm.setBubbleEnabled(on)
@@ -1599,7 +1615,7 @@ fun HomeContent(
             if (prefs.recent.isEmpty()) {
                 Text(
                     "Nothing yet. Tap the bubble to dictate.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(horizontal = 6.dp)
                 )
             }
@@ -1671,7 +1687,7 @@ fun StatTabs(prefs: Prefs) {
                     labels.forEachIndexed { i, label ->
                         val selected = pagerState.currentPage == i
                         val color by animateColorAsState(
-                            targetValue = if (selected) Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            targetValue = if (selected) accentText() else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                             animationSpec = tween(220), label = "statTab$i"
                         )
                         Column(
@@ -1679,6 +1695,7 @@ fun StatTabs(prefs: Prefs) {
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
+                                .semantics { this.selected = selected }
                                 .clickable(role = Role.Tab) {
                                     scope.launch {
                                         pagerState.animateScrollToPage(
@@ -1721,7 +1738,7 @@ fun StatTabs(prefs: Prefs) {
                         Text("Words spoken so far", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
                         Text(
                             "Today: $wordsToday words",
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                         )
                     }
                     1 -> {
@@ -1729,7 +1746,7 @@ fun StatTabs(prefs: Prefs) {
                         Text("Free usage left today", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
                         Text(
                             "Used ${formatMinutes(prefs.usageSeconds)} of 8 hours (Groq only)",
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                         )
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(
@@ -1746,7 +1763,7 @@ fun StatTabs(prefs: Prefs) {
                         Text(
                             if (wpm != null) "From $wordsLifetime words over ${formatMinutes(measuredSeconds)} of dictation"
                             else "Dictate to see your speed",
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                         )
                     }
                 }
@@ -1790,7 +1807,8 @@ fun SettingsContent(
                         .height(130.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(MaterialTheme.colorScheme.background)
-                        .clickable {
+                        .semantics { contentDescription = "Bubble preview. Tap to play the dictation animation." }
+                        .clickable(role = Role.Button) {
                             val run = previewRun + 1
                             previewRun = run
                             previewRecording = true
@@ -1819,32 +1837,29 @@ fun SettingsContent(
                 }
                 Text(
                     "Tap to preview", fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                 )
                 Spacer(Modifier.height(12.dp))
                 GhostButton(text = "Try the bubble", onClick = onDemo, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(12.dp))
                 // Bubble size: named presets, not a slider.
-                Text("Size", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
+                Text("Size", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp))
                 SegmentedControl(
                     options = BUBBLE_SIZE_NAMES,
                     selected = nearestPresetIndex(prefs.bubbleSize, BUBBLE_SIZE_PRESETS),
                     onSelect = { vm.setBubbleSize(BUBBLE_SIZE_PRESETS[it]) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(12.dp))
                 // Opacity: named presets, not a slider.
-                Text("Opacity", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
+                Text("Opacity", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                 SegmentedControl(
                     options = BUBBLE_OPACITY_NAMES,
                     selected = nearestPresetIndex(prefs.bubbleOpacity, BUBBLE_OPACITY_PRESETS),
                     onSelect = { vm.setBubbleOpacity(BUBBLE_OPACITY_PRESETS[it]) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Color", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                Text("Color", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     BUBBLE_COLORS.forEachIndexed { i, colors ->
                         val chosen = prefs.bubbleColor == i
@@ -1874,30 +1889,21 @@ fun SettingsContent(
                 }
                 // Shape: label above the control, so the label can never be
                 // squeezed into a vertical sliver by the segmented control.
-                Text("Shape", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                Text("Shape", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                 SegmentedControl(
                     options = listOf("Circle", "Pill"),
                     selected = if (prefs.bubbleShape == "pill") 1 else 0,
                     onSelect = { vm.setBubbleShape(if (it == 1) "pill" else "circle") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                SettingRow(
+                SettingSwitchRow(
                     title = "Snap to screen edge", subtitle = "Settles against the nearest side",
-                    content = {
-                        Switch(
-                            checked = prefs.snapToEdge, onCheckedChange = { vm.setSnapToEdge(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                    checked = prefs.snapToEdge, onCheckedChange = { vm.setSnapToEdge(it) }
                 )
-                SettingRow(
+                Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
+                SettingSwitchRow(
                     title = "Show waveform", subtitle = "Animate while listening",
-                    content = {
-                        Switch(
-                            checked = prefs.showWaveform, onCheckedChange = { vm.setShowWaveform(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                    checked = prefs.showWaveform, onCheckedChange = { vm.setShowWaveform(it) }
                 )
             }
         }
@@ -1911,80 +1917,46 @@ fun SettingsContent(
                         Text("Groq API key", fontWeight = FontWeight.Bold)
                         Text(
                             KeyStore.maskedKey(context).ifEmpty { "Not added — on-device only" },
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                         )
                     }
                     GhostButton(
                         text = if (KeyStore.hasGroqKey(context)) "Change" else "Add",
-                        onClick = onChangeKey, modifier = Modifier.width(110.dp)
+                        onClick = onChangeKey, modifier = Modifier.widthIn(min = 110.dp)
                     )
                 }
             }
         }
         AnimItem(5) {
             AppCard {
-                SettingRow(
+                SettingSwitchRow(
                     title = "Auto-punctuation",
-                    content = {
-                        Switch(
-                            checked = prefs.autoPunctuation, onCheckedChange = { vm.setAutoPunctuation(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                    checked = prefs.autoPunctuation, onCheckedChange = { vm.setAutoPunctuation(it) }
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
-                SettingRow(
-                    title = "Clean up transcript",
-                    subtitle = "Removes um and uh, fixes self-corrections",
-                    content = {
-                        Switch(
-                            checked = prefs.cleanTranscript, onCheckedChange = { vm.setCleanTranscript(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                SettingSwitchRow(
+                    title = "Clean up transcript", subtitle = "Removes um and uh, fixes self-corrections",
+                    checked = prefs.cleanTranscript, onCheckedChange = { vm.setCleanTranscript(it) }
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
-                SettingRow(
-                    title = "Review before inserting",
-                    subtitle = "Check the text before it goes in",
-                    content = {
-                        Switch(
-                            checked = prefs.reviewBeforeInsert, onCheckedChange = { vm.setReviewBeforeInsert(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                SettingSwitchRow(
+                    title = "Review before inserting", subtitle = "Check the text before it goes in",
+                    checked = prefs.reviewBeforeInsert, onCheckedChange = { vm.setReviewBeforeInsert(it) }
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
-                SettingRow(
-                    title = "Stop on long pause",
-                    subtitle = "Stops and transcribes after 5 seconds of silence",
-                    content = {
-                        Switch(
-                            checked = prefs.stopOnLongPause, onCheckedChange = { vm.setStopOnLongPause(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                SettingSwitchRow(
+                    title = "Stop on long pause", subtitle = "Stops and transcribes after 5 seconds of silence",
+                    checked = prefs.stopOnLongPause, onCheckedChange = { vm.setStopOnLongPause(it) }
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
-                SettingRow(
+                SettingSwitchRow(
                     title = "Haptic feedback",
-                    content = {
-                        Switch(
-                            checked = prefs.haptic, onCheckedChange = { vm.setHaptic(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                    checked = prefs.haptic, onCheckedChange = { vm.setHaptic(it) }
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
-                SettingRow(
-                    title = "Dictation sounds",
-                    subtitle = "Sound when dictation starts and stops",
-                    content = {
-                        Switch(
-                            checked = prefs.dictationSounds, onCheckedChange = { vm.setDictationSounds(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent, uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.outline)
-                        )
-                    }
+                SettingSwitchRow(
+                    title = "Dictation sounds", subtitle = "Sound when dictation starts and stops",
+                    checked = prefs.dictationSounds, onCheckedChange = { vm.setDictationSounds(it) }
                 )
             }
         }
@@ -1993,7 +1965,7 @@ fun SettingsContent(
                 Text("How to dictate", fontWeight = FontWeight.Bold)
                 Text(
                     "Tap the bubble in any text field, speak, then tap again. Your words appear as text. Or hold the bubble for 500 ms to talk, and let go when you are done.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
             }
         }
@@ -2011,7 +1983,7 @@ fun SettingsContent(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     engineStatusText(prefs, downloadStates),
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
                 if (prefs.engine == "local") {
                     Spacer(Modifier.height(12.dp))
@@ -2023,7 +1995,7 @@ fun SettingsContent(
                     val recommended = remember(totalRam, lowRam) { ModelCatalog.recommend(totalRam, lowRam) }
                     Text(
                         if (recommended != null) "This device: ${formatRamGb(totalRam)} RAM — recommended: ${recommended.name}." else "This device: ${formatRamGb(totalRam)} RAM.",
-                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                     )
                     Spacer(Modifier.height(12.dp))
                     Text("Models", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -2051,7 +2023,7 @@ fun SettingsContent(
                     if (hiddenModels.isNotEmpty()) {
                         Text(
                             if (showAllModels) "See less" else "See more (${hiddenModels.size} hidden)",
-                            color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                            color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -2061,7 +2033,7 @@ fun SettingsContent(
                     }
                     Text(
                         "Models download once and live on this phone only. On-device dictation works offline and never uses Groq quota.",
-                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                     )
                 }
             }
@@ -2071,18 +2043,19 @@ fun SettingsContent(
                 Text("Accessibility", fontWeight = FontWeight.Bold)
                 Text(
                     "Lets OpenFlow insert dictated text at the cursor in any app. Without it, text is copied to the clipboard instead.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Text(
                     "Open Accessibility Settings",
-                    color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                     modifier = Modifier
+                        .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clickable(role = Role.Button) {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
-                        .padding(top = 14.dp)
+                        .padding(vertical = 12.dp)
                 )
                 RestrictedSettingsHelp(
                     onOpenAppInfo = {
@@ -2111,7 +2084,7 @@ fun SettingsContent(
                 )
                 Text(
                     "Light is white mode, Dark is dark mode. System follows your phone.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
@@ -2121,7 +2094,7 @@ fun SettingsContent(
                 Text("About OpenFlow", fontWeight = FontWeight.Bold)
                 Text(
                     "Free, always. Audio is processed by Groq or on your device. We never see or store it.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
             }
         }
@@ -2129,19 +2102,37 @@ fun SettingsContent(
     }
 }
 
+/**
+ * One switch setting. The whole row is the toggle (48 dp minimum,
+ * title and subtitle merged into one TalkBack node with its on/off
+ * state), so nobody has to hit the small switch itself; the switch
+ * is the visual state only. Values sit on one common right edge —
+ * every row is the same height rhythm, subtitle or not.
+ */
 @Composable
-fun SettingRow(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
+fun SettingSwitchRow(title: String, subtitle: String? = null, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 13.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             if (subtitle != null) {
-                Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
             }
         }
-        content()
+        Switch(
+            checked = checked, onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White, checkedTrackColor = Accent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = MaterialTheme.colorScheme.outline
+            )
+        )
     }
 }
 
@@ -2166,13 +2157,13 @@ fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Un
             )
             val textColor by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                 animationSpec = tween(220), label = "segText"
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(thumb)
                     .semantics { this.selected = isSelected }
@@ -2217,35 +2208,41 @@ private fun ModelRow(
             .background(MaterialTheme.colorScheme.background)
             .clickable(enabled = state is ModelDownloadState.Downloaded && fits) { onSelect() }
             .alpha(if (fits) 1f else 0.5f)
-            .padding(12.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(model.name, fontWeight = FontWeight.SemiBold)
-                    if (selected) {
-                        Text(
-                            "  ·  In use",
-                            fontSize = 13.sp, color = Accent, fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    if (isRecommended) {
-                        Text(
-                            "  ·  Best for this phone",
-                            fontSize = 13.sp, color = Accent, fontWeight = FontWeight.SemiBold
-                        )
-                    }
+        // Action aligns with the name line (top), not the middle of
+        // the text block — centred actions floated at a different
+        // height on every card depending on how many lines the
+        // blurb wrapped to.
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f).padding(top = 6.dp)) {
+                // One wrapping text: name plus badge. Separate texts
+                // in a Row cannot wrap, so at large font scales the
+                // badge clipped off the card edge.
+                val badge = when {
+                    selected -> "  ·  In use"
+                    isRecommended -> "  ·  Best for this phone"
+                    else -> null
                 }
+                Text(
+                    buildAnnotatedString {
+                        append(model.name)
+                        if (badge != null) {
+                            withStyle(SpanStyle(color = accentText(), fontSize = 13.sp)) { append(badge) }
+                        }
+                    },
+                    fontWeight = FontWeight.SemiBold
+                )
                 Text(
                     "${model.sizeMb} MB · ${model.blurb}",
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
                 if (!fits && fitReason != null) {
                     Text(
                         fitReason,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
@@ -2278,7 +2275,7 @@ private fun ModelRow(
                 Text(
                     "${(state.fraction * 100).toInt()}%",
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -2286,7 +2283,7 @@ private fun ModelRow(
                 Text(
                     "Paused — ${state.partialBytes / (1024 * 1024)} MB downloaded",
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -2294,7 +2291,7 @@ private fun ModelRow(
                 Text(
                     "Retrying… attempt ${state.attempt} of ${state.maxAttempts} (${state.message})",
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -2313,10 +2310,15 @@ private fun ModelRow(
 
 @Composable
 private fun ModelAction(text: String, onClick: () -> Unit) {
-    Text(
-        text, color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-        modifier = Modifier.clickable { onClick() }.padding(4.dp)
-    )
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
 }
 
 /** Status card line under the engine switcher: what is active right now. */
@@ -2342,29 +2344,73 @@ private fun engineStatusText(prefs: Prefs, downloadStates: Map<String, ModelDown
 @Composable
 fun BubblePreview(prefs: Prefs, recording: Boolean, result: BubblePreviewResult = BubblePreviewResult.NONE, transcribing: Boolean = false) {
     val colors = BUBBLE_COLORS[prefs.bubbleColor]
-    val size = prefs.bubbleSize.dp
+    val animationsOn = rememberAnimationsEnabled()
+    // Fluid preview: every appearance value the user can change —
+    // size, width morph, colour, opacity — is animated to its new
+    // value instead of snapping, so moving a preset glides the
+    // preview the way the real bubble rebuilds. With system
+    // animations off, values snap (duration 0), as everywhere else.
+    val morph = tween<Dp>(durationMillis = if (animationsOn) 280 else 0, easing = FastOutSlowInEasing)
+    val sizeTarget = prefs.bubbleSize.dp
     // Same morph as the real bubble: idle is the user's selected shape
     // (circle, or the 1.9x pill); recording expands to the smaller
     // 2.0x capsule; transcribing stays a 2.0x capsule for the three
     // dots — shrinking back to a round bubble while thinking is what
     // used to clip the loading animation at the bubble's edges;
     // inserted collapses back to the idle shape; copied stays a 1.9x
-    // pill because "Copied" cannot fit in a circle. The width
-    // animates (280 ms, FastOutSlowInEasing) instead of snapping.
-    // Seven-bar trace still fits the 2.0x capsule — see
-    // BubbleService.applyState for the matching native widths.
-    val width = when {
-        recording -> size * 2.0f
-        transcribing -> size * 2.0f
-        result == BubblePreviewResult.INSERTED -> if (prefs.bubbleShape == "pill") size * 1.9f else size
-        result == BubblePreviewResult.COPIED || prefs.bubbleShape == "pill" -> size * 1.9f
-        else -> size
+    // pill because "Copied" cannot fit in a circle. Seven-bar trace
+    // still fits the 2.0x capsule — see BubbleService.applyState for
+    // the matching native widths.
+    val widthTarget = when {
+        recording -> sizeTarget * 2.0f
+        transcribing -> sizeTarget * 2.0f
+        result == BubblePreviewResult.INSERTED -> if (prefs.bubbleShape == "pill") sizeTarget * 1.9f else sizeTarget
+        result == BubblePreviewResult.COPIED || prefs.bubbleShape == "pill" -> sizeTarget * 1.9f
+        else -> sizeTarget
     }
+    val size by animateDpAsState(targetValue = sizeTarget, animationSpec = morph, label = "previewSize")
+    val width by animateDpAsState(targetValue = widthTarget, animationSpec = morph, label = "previewWidth")
+    val colorSpec = tween<Color>(durationMillis = if (animationsOn) 280 else 0, easing = FastOutSlowInEasing)
+    val startColor by animateColorAsState(
+        targetValue = when {
+            recording -> Red
+            result == BubblePreviewResult.INSERTED -> Green
+            else -> Color(colors.first)
+        },
+        animationSpec = colorSpec, label = "previewStart"
+    )
+    val endColor by animateColorAsState(
+        targetValue = when {
+            recording -> Red
+            result == BubblePreviewResult.INSERTED -> Green
+            else -> Color(colors.second)
+        },
+        animationSpec = colorSpec, label = "previewEnd"
+    )
+    // The preview honours the opacity preset, like the real bubble.
+    val previewAlpha by animateFloatAsState(
+        targetValue = prefs.bubbleOpacity / 100f,
+        animationSpec = tween(durationMillis = if (animationsOn) 280 else 0, easing = FastOutSlowInEasing),
+        label = "previewAlpha"
+    )
+    // One continuous phase clock drives the waveform bars and the
+    // thinking dots. Each bar/dot reads the phase in the draw phase
+    // (graphicsLayer), so the trace glides at frame rate with no
+    // recomposition and no per-bar start delays stepping it. The
+    // values are only read in those states, so the clock costs
+    // nothing while idle.
+    val phaseTransition = rememberInfiniteTransition(label = "previewPhase")
+    val phase = phaseTransition.animateFloat(
+        initialValue = 0f, targetValue = (2 * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phase"
+    )
     // Breathing glow while thinking, on a ~2.4 s cycle. Alpha only —
     // the old 1.04 pulse scaled the whole bubble past its clip
     // bounds and cut the loading animation off at the edges.
-    // The values are only read when transcribing, so the animation
-    // costs nothing in the other states.
     val glowTransition = rememberInfiniteTransition(label = "thinkingGlow")
     val glowAlpha by glowTransition.animateFloat(
         initialValue = 0.82f, targetValue = 1f,
@@ -2377,16 +2423,11 @@ fun BubblePreview(prefs: Prefs, recording: Boolean, result: BubblePreviewResult 
     Box(
         modifier = Modifier
             .size(width, size)
-            .animateContentSize(animationSpec = tween(280, easing = FastOutSlowInEasing))
             .graphicsLayer {
-                alpha = if (transcribing) glowAlpha else 1f
+                alpha = previewAlpha * if (transcribing && animationsOn) glowAlpha else 1f
             }
             .clip(RoundedCornerShape(size / 2))
-            .background(
-                if (recording) Brush.linearGradient(listOf(Red, Red))
-                else if (result == BubblePreviewResult.INSERTED) Brush.linearGradient(listOf(Green, Green))
-                else Brush.linearGradient(listOf(Color(colors.first), Color(colors.second)))
-            ),
+            .background(Brush.linearGradient(listOf(startColor, endColor))),
         contentAlignment = Alignment.Center
     ) {
         if (result == BubblePreviewResult.INSERTED) {
@@ -2405,55 +2446,40 @@ fun BubblePreview(prefs: Prefs, recording: Boolean, result: BubblePreviewResult 
             // nothing is scaled past the clip bounds the way the old
             // breathing round was. Deliberately not bars — the bars
             // mean "I can hear you", the dots mean "I'm thinking".
-            val transition = rememberInfiniteTransition(label = "thinkingDots")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Staggered bright from the first frame, like the
-                // real bubble — never all dim at once, and no start
-                // delay during which the pill looks empty.
-                val dotStarts = listOf(1f, 0.65f, 0.45f)
                 repeat(3) { i ->
-                    val dotAlpha by transition.animateFloat(
-                        initialValue = dotStarts[i], targetValue = if (i == 0) 0.45f else 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 460, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "dotAlpha$i"
-                    )
                     Box(
                         modifier = Modifier
                             .size(9.dp)
+                            .graphicsLayer {
+                                alpha = if (animationsOn) {
+                                    0.45f + 0.55f * (0.5f + 0.5f * kotlin.math.sin(phase.value - i * 1.1f))
+                                } else {
+                                    listOf(1f, 0.65f, 0.45f)[i]
+                                }
+                            }
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = dotAlpha))
+                            .background(Color.White)
                     )
                 }
             }
         } else if (recording && prefs.showWaveform) {
-            // Seven-bar voice trace, faster swell: the bars react to
-            // the voice instead of drifting. All bars share one
-            // alpha — no left-to-right fade, the row reads as one
-            // voice trace. Peak height is unchanged.
-            val transition = rememberInfiniteTransition(label = "waveform")
+            // Seven-bar voice trace. All bars share one alpha — no
+            // left-to-right fade, the row reads as one voice trace.
+            // Peak height is unchanged (scale 0.45–1.35, as before);
+            // the phase clock makes the swell continuous instead of
+            // each bar stepping on its own delayed tween.
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(8, 12, 16, 22, 16, 12, 8).forEachIndexed { i, h ->
-                    val scale by transition.animateFloat(
-                        initialValue = 0.45f,
-                        targetValue = 1.35f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 700, delayMillis = i * 70, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "waveBar$i"
-                    )
-                    // Fixed height, scaled in the draw phase: the old
-                    // animated .height() re-laid-out the row every
-                    // frame, which is what made the preview trace
-                    // step instead of glide. Peak height unchanged.
                     Box(
                         modifier = Modifier
                             .width(4.dp)
                             .height(h.dp)
-                            .graphicsLayer { scaleY = scale }
+                            .graphicsLayer {
+                                scaleY = if (animationsOn) {
+                                    0.9f + 0.45f * kotlin.math.sin(phase.value - i * 0.55f)
+                                } else 0.9f
+                            }
                             .clip(RoundedCornerShape(2.dp))
                             .background(Color.White.copy(alpha = 0.9f))
                     )
@@ -2501,7 +2527,7 @@ fun DemoScreen(vm: MainViewModel, onClose: () -> Unit, onRequestMic: () -> Unit,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Messages, Sam", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                GhostButton(text = "Close", onClick = onClose, modifier = Modifier.width(110.dp))
+                GhostButton(text = "Close", onClick = onClose, modifier = Modifier.widthIn(min = 110.dp))
             }
         }
         AnimItem(1) {
@@ -2520,7 +2546,7 @@ fun DemoScreen(vm: MainViewModel, onClose: () -> Unit, onRequestMic: () -> Unit,
                 }
                 Text(
                     "This is a demo of another app. Tap the bubble to dictate.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
             }
@@ -2656,7 +2682,7 @@ fun DemoScreen(vm: MainViewModel, onClose: () -> Unit, onRequestMic: () -> Unit,
                 Text(
                     if (fieldText.isNotEmpty()) fieldText else fieldHint,
                     color = if (fieldText.isNotEmpty()) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
                 )
             }
@@ -2673,7 +2699,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
         AnimItem(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Back", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                    "Back", color = accentText(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                     modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onBack).padding(horizontal = 4.dp, vertical = 12.dp)
                 )
             }
@@ -2687,7 +2713,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
                     contentScale = ContentScale.Crop
                 )
                 Text("About OpenFlow", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-                Text("Version 2.4.4", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                Text("Version 2.4.6", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
             }
         }
         AnimItem(2) {
@@ -2696,7 +2722,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "OpenFlow is a free, open-source voice dictation app. Speak in any app with the floating bubble, and your words appear as text — powered by your own free Groq API key, or fully on-device with no key at all. No account, no ads, no subscription.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
             }
         }
@@ -2706,7 +2732,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
                 Text("Aby Bijo", fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
                 Text(
                     "Android and web developer. Computer Applications student, Mar Augustinos College, Ramapuram, Kottayam, Kerala.",
-                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                 )
             }
         }
@@ -2725,7 +2751,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: (String) -> Unit) {
         AnimItem(6) {
             Text(
                 "OpenFlow is free software under the MIT License. Groq and Whisper are trademarks of their respective owners.",
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
             )
         }
@@ -2741,7 +2767,7 @@ fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.Bold)
-            Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f))
         }
         Image(
             painter = painterResource(R.drawable.ic_external), contentDescription = null,

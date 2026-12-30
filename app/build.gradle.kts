@@ -7,7 +7,7 @@ plugins {
 // Base version code. The universal APK keeps it exactly; each ABI
 // split gets base * 1000 + abiIndex (see androidComponents below),
 // so every published APK has a distinct, ordered version code.
-val baseVersionCode = 17
+val baseVersionCode = 18
 
 android {
     namespace = "com.abybijo.openflow"
@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = baseVersionCode
-        versionName = "2.4.5"
+        versionName = "2.4.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
