@@ -304,6 +304,30 @@
   }
   .stat .lbl { color: var(--muted); font-size: 0.95rem; margin-top: 10px; }
 
+
+  /* ---------- changelog ---------- */
+  .changelog { max-width: 760px; margin: 44px auto 0; display: grid; gap: 18px; }
+  .release {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 28px;
+    box-shadow: var(--shadow-soft); text-align: left;
+  }
+  .release-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .release-head h3 { font-size: 1.25rem; letter-spacing: -0.01em; }
+  .release-date { color: var(--muted); font-size: 0.92rem; margin-left: auto; }
+  .release ul { list-style: none; margin-top: 16px; }
+  .release li {
+    color: var(--muted); font-size: 0.97rem; padding-left: 24px;
+    position: relative; margin-bottom: 9px;
+  }
+  .release li::before {
+    content: ""; position: absolute; left: 2px; top: 0.52em;
+    width: 8px; height: 8px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  }
+  .release li strong { color: var(--ink); }
+  .changelog-more { text-align: center; margin-top: 26px; font-weight: 600; }
+
   /* ---------- footer ---------- */
   footer {
     margin-top: 88px; border-top: 1px solid var(--line);
@@ -334,6 +358,7 @@
     <div class="nav-links">
       <a href="#features">Features</a>
       <a href="#download">Download</a>
+      <a href="#changelog">Changelog</a>
       <a href="https://github.com/AbyBijo/open-flow">Star on GitHub</a>
     </div>
   </nav>
@@ -699,6 +724,44 @@
         <a class="btn-dl" href="https://github.com/AbyBijo/open-flow/releases/download/v2.4.6/OpenFlow-v2.4.6-debug.apk">Download APK</a>
       </div>
     </div>
+  </section>
+
+  <section id="changelog">
+    <p class="kicker">Changelog</p>
+    <h2>What is new</h2>
+    <p class="section-sub">
+      Every release, in plain words. OpenFlow updates install over the
+      top — your settings, history and downloaded models stay.
+    </p>
+    <div class="changelog">
+      <div class="release">
+        <div class="release-head">
+          <h3>v2.4.6</h3>
+          <span class="badge-rec">Latest</span>
+          <span class="release-date">30 December 2026</span>
+        </div>
+        <ul>
+          <li><strong>Model downloads verify correctly.</strong> Tiny, Base, Small and the English-only models always failed their integrity check; all 14 models now pin their true SHA-256, so every download verifies cleanly.</li>
+          <li><strong>Dismiss, centred.</strong> The red dismiss circle is smaller, and the bubble now snaps to its exact centre while you drag over it.</li>
+          <li><strong>Haptics you can feel.</strong> Firmer ticks driven straight at the motor, a preview buzz when you turn them on, and a Test vibration row in Settings.</li>
+          <li><strong>Settings, polished.</strong> Aligned cards and rows, proper touch targets and screen-reader labels, contrast fixed for dark mode, a fluid bubble preview — and a proper gear icon on the Settings tab.</li>
+        </ul>
+      </div>
+      <div class="release">
+        <div class="release-head">
+          <h3>v2.4.4</h3>
+          <span class="release-date">30 December 2026</span>
+        </div>
+        <ul>
+          <li><strong>First public release.</strong> Signed builds for every architecture — arm64-v8a, armeabi-v7a, x86_64, universal and debug — with SHA-256 checksums.</li>
+          <li><strong>This website,</strong> a professional README, and a Star-on-GitHub call beside every download.</li>
+          <li><strong>Dictation sounds</strong> with a Settings toggle, a smoother waveform, splice-first insert into empty fields, and loading dots you can actually see.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="changelog-more">
+      <a href="https://github.com/AbyBijo/open-flow/releases">All releases on GitHub</a>
+    </p>
   </section>
 
   <footer>
