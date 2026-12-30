@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Base version code. The universal APK keeps it exactly; each ABI
+// split gets base * 1000 + abiIndex (see androidComponents below),
+// so every published APK has a distinct, ordered version code.
+val baseVersionCode = 16
+
 android {
     namespace = "com.abybijo.openflow"
     compileSdk = 36
@@ -12,12 +17,9 @@ android {
         applicationId = "com.abybijo.openflow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
+        versionCode = baseVersionCode
         versionName = "2.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
         externalNativeBuild {
             cmake {
                 cppFlags += ""
@@ -85,6 +87,43 @@ android {
         }
     }
     ndkVersion = "27.2.12479018"
+
+    // One APK per ABI plus a universal APK, so the GitHub Release can
+    // offer a small download for every phone and one that fits all.
+    // The include list is also the native build list: whisper.cpp is
+    // compiled once per ABI with per-ABI flags (see CMakeLists.txt).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+}
+
+// Distinct version codes per ABI split. The universal APK keeps the
+// base code (16); splits are base * 1000 + abiIndex:
+//   armeabi-v7a = 16001, arm64-v8a = 16002, x86_64 = 16003.
+// A split of the same release must never look like a downgrade next
+// to the universal APK, hence splits sit above the base code.
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .find { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
+                ?.identifier
+            val abiIndex = when (abi) {
+                "armeabi-v7a" -> 1
+                "arm64-v8a" -> 2
+                "x86_64" -> 3
+                else -> 0 // universal APK: keeps the base version code
+            }
+            if (abiIndex > 0) {
+                output.versionCode.set(baseVersionCode * 1000 + abiIndex)
+            }
+        }
+    }
 }
 
 dependencies {

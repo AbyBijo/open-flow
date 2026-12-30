@@ -15,6 +15,7 @@
 // 30s and runs the full encoder over the padding, so the old rule was
 // paying for 30s of encoder work on a 3s utterance.
 #include <jni.h>
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -35,8 +36,13 @@ bool isLittleCore(int part) {
 // WhisperCpuConfig, re-implemented here: on a big.LITTLE part the
 // little cores absorb the OS work, so all big cores are used; on an
 // all-big part two cores are handed back to the system. At most 6
-// threads, never below the old cap of 4, and 4 whenever cpuinfo
-// cannot be read.
+// threads, never below the old cap of 4 on a phone-class ARM part.
+//
+// Safe on every published ABI: armeabi-v7a reports the same "CPU
+// part" lines and takes the same path; x86_64 (emulators) has no
+// such lines and falls back to most of the machine, capped at 4.
+// Nothing here is architecture-specific code, so no ABI can crash
+// in this function.
 int pickThreadCount() {
     int totalCores = static_cast<int>(std::thread::hardware_concurrency());
     if (totalCores <= 0) totalCores = 4;
@@ -55,10 +61,17 @@ int pickThreadCount() {
             if (!isLittleCore(static_cast<int>(part))) ++bigCores;
         }
     }
-    if (partLines == 0 || bigCores <= 0) return 4;
+    if (partLines == 0 || bigCores <= 0) {
+        // No ARM "CPU part" lines (x86_64 emulator) or cpuinfo could
+        // not be read: use most of the machine, capped at the old 4,
+        // and never more threads than there are cores.
+        return std::min(4, std::max(1, totalCores - 1));
+    }
     int threads = (bigCores < totalCores) ? bigCores : bigCores - 2;
     if (threads < 4) threads = 4;
     if (threads > 6) threads = 6;
+    if (threads > totalCores) threads = totalCores;
+    if (threads < 1) threads = 1;
     return threads;
 }
 
