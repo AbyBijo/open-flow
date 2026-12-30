@@ -15,8 +15,6 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -935,29 +933,13 @@ class BubbleService : Service() {
 
     private fun haptic() {
         if (!prefs.haptic) return
-        try {
-            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(12)
-            }
-        } catch (_: Exception) { }
+        Haptics.tick(this)
     }
 
     /** Two quick ticks for the Copied state. */
     private fun hapticDouble() {
         if (!prefs.haptic) return
-        try {
-            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 12, 80, 12), -1))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(12)
-            }
-        } catch (_: Exception) { }
+        Haptics.doubleTick(this)
     }
 
     /**

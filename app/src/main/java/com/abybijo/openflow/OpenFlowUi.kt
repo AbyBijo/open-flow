@@ -1950,9 +1950,30 @@ fun SettingsContent(
                 )
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
                 SettingSwitchRow(
-                    title = "Haptic feedback",
-                    checked = prefs.haptic, onCheckedChange = { vm.setHaptic(it) }
+                    title = "Haptic feedback", subtitle = "A firm tick when dictation starts, stops and lands",
+                    checked = prefs.haptic, onCheckedChange = {
+                        vm.setHaptic(it)
+                        if (it) Haptics.tick(context)
+                    }
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .alpha(if (prefs.haptic) 1f else 0.45f)
+                        .clickable(enabled = prefs.haptic, role = Role.Button) { Haptics.test(context) }
+                        .padding(vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Test vibration", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Feel it now — proves the motor answers",
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+                        )
+                    }
+                    Text("Test", fontWeight = FontWeight.Bold, color = Accent)
+                }
                 Spacer(Modifier.height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.outline))
                 SettingSwitchRow(
                     title = "Dictation sounds", subtitle = "Sound when dictation starts and stops",
