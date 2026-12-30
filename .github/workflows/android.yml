@@ -113,12 +113,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp "artifacts/openflow-release/app-arm64-v8a-release.apk"   "dist/OpenFlow-v${VERSION}-arm64-v8a.apk"
-          cp "artifacts/openflow-release/app-armeabi-v7a-release.apk" "dist/OpenFlow-v${VERSION}-armeabi-v7a.apk"
-          cp "artifacts/openflow-release/app-x86_64-release.apk"      "dist/OpenFlow-v${VERSION}-x86_64.apk"
-          cp "artifacts/openflow-release/app-universal-release.apk"   "dist/OpenFlow-v${VERSION}-universal.apk"
-          cp "artifacts/openflow-debug-apk/app-universal-debug.apk"   "dist/OpenFlow-v${VERSION}-debug.apk"
-          cp "artifacts/openflow-release/app-release.aab"             "dist/OpenFlow-v${VERSION}.aab"
+          # Downloaded artifacts keep their folder structure, so locate
+          # each file by name instead of assuming a fixed path.
+          grab() {
+            src="$(find artifacts -name "$1" -print -quit)"
+            if [ -z "$src" ]; then
+              echo "Missing build output: $1" >&2
+              find artifacts -type f >&2
+              exit 1
+            fi
+            cp "$src" "dist/$2"
+          }
+          grab "app-arm64-v8a-release.apk"   "OpenFlow-v${VERSION}-arm64-v8a.apk"
+          grab "app-armeabi-v7a-release.apk" "OpenFlow-v${VERSION}-armeabi-v7a.apk"
+          grab "app-x86_64-release.apk"      "OpenFlow-v${VERSION}-x86_64.apk"
+          grab "app-universal-release.apk"   "OpenFlow-v${VERSION}-universal.apk"
+          grab "app-universal-debug.apk"     "OpenFlow-v${VERSION}-debug.apk"
+          grab "app-release.aab"             "OpenFlow-v${VERSION}.aab"
           cd dist
           sha256sum OpenFlow-v${VERSION}-*.apk OpenFlow-v${VERSION}.aab > sha256sums.txt
           ls -la
